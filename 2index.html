@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Rastreio de Ônibus</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+        #map { height: 500px; }
+        .container { padding: 20px; }
+        input { padding: 5px; font-size: 16px; }
+        button { padding: 6px 12px; font-size: 16px; }
+        #status { margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Rastreio de Ônibus 🚍</h2>
+        <input type="text" id="linha" placeholder="Digite o número da linha">
+        <button onclick="buscarOnibus()">Buscar</button>
+        <div id="status"></div>
+    </div>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script>
+        // Criar mapa centrado em Belém (exemplo)
+        var map = L.map('map').setView([-1.455, -48.504], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        var markers = [];
+
+        async function buscarOnibus() {
+            var linha = document.getElementById("linha").value.trim();
+            var statusDiv = document.getElementById("status");
+            statusDiv.innerHTML = "Buscando ônibus...";
+
+            // Limpar marcadores anteriores
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            try {
+                var url = `https://ccomobility.com.br/Onibus/000${linha}/MapaOnibus/ExibeExternaOnibus?lc=758,872`;
+                var response = await fetch(url);
+                var data = await response.json();
+
+                if (!data.onibus || data.onibus.length === 0) {
+                    statusDiv.innerHTML = `Não encontramos ônibus ativos para a linha ${linha}.`;
+                    return;
+                }
+
+                statusDiv.innerHTML = `Ônibus da linha ${linha}:<br>`;
+                data.onibus.forEach(onibus => {
+                    var id = onibus.id || "desconhecido";
+                    var status = onibus.status || "desconhecido";
+                    var pos = onibus.posicao || "posição desconhecida";
+                    var lat = onibus.latitude;
+                    var lon = onibus.longitude;
+
+                    statusDiv.innerHTML += `Ônibus ${id} - ${status} - ${pos}<br>`;
+
+                    if (lat && lon) {
+                        var marker = L.marker([lat, lon])
+                            .addTo(map)
+                            .bindPopup(`Ônibus ${id}<br>Status: ${status}<br>Posição: ${pos}`);
+                        markers.push(marker);
+                    }
+                });
+
+                // Ajustar zoom para mostrar todos os ônibus
+                var group = L.featureGroup(markers);
+                map.fitBounds(group.getBounds());
+
+            } catch (err) {
+                statusDiv.innerHTML = "Erro ao buscar dados da linha. Verifique a conexão ou se a linha existe.";
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
